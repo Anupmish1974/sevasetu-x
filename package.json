@@ -1,0 +1,14 @@
+{
+  "name": "sevasetu-x",
+  "version": "7.0.0",
+  "private": true,
+  "description": "SevaSetu X — elder-centred care coordination prototype (Innovate India National Hackathon 2026, Round 2)",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/risk-engine.test.js tests/server.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}

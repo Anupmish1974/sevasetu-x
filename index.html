@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="SevaSetu X — elder-centred care coordination prototype for families, ASHA workers and clinicians." />
+  <meta name="theme-color" content="#0b1110" />
+  <title>SevaSetu X — Inclusive Community Care Prototype</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">सेतु</div>
+      <div>
+        <div class="brand-title">SevaSetu X <span class="hi">सेवा सेतु</span></div>
+        <div class="brand-sub">Care coordination for elders living alone • Elder • Family • ASHA • Doctor</div>
+      </div>
+    </div>
+    <div class="topbar-controls">
+      <span id="clockBadge" class="pill pill-muted" aria-live="polite">Clock: live</span>
+      <button id="liveClockBtn" class="btn btn-ghost btn-sm hidden" type="button">Use live time</button>
+      <span id="backendBadge" class="pill pill-muted">Backend: checking…</span>
+      <button id="toggleBigTextBtn" class="btn btn-ghost btn-sm" type="button" aria-pressed="false">Big text / बड़े अक्षर: OFF</button>
+      <button id="resetDemoBtn" class="btn btn-ghost btn-sm" type="button">Reset demo</button>
+    </div>
+  </header>
+
+  <section class="scenario-strip" aria-label="One-click demo scenarios">
+    <div class="scenario-label">Demo controls · quick scenarios</div>
+    <div class="scenario-buttons">
+      <button class="btn btn-sm btn-ghost scenario-btn" data-scenario="safe" type="button">A · Safe day (Low)</button>
+      <button class="btn btn-sm btn-ghost scenario-btn" data-scenario="watch" type="button">B · Missed dose + fatigue (Watch)</button>
+      <button class="btn btn-sm btn-ghost scenario-btn" data-scenario="high" type="button">C · Dizzy + high BP + 2 missed (High)</button>
+      <button class="btn btn-sm btn-ghost scenario-btn" data-scenario="urgent" type="button">D · Chest pain red flag (Urgent)</button>
+    </div>
+  </section>
+
+  <p class="notice-strip" role="note">
+    <strong>Prototype:</strong> fictional demo data only. Flags are transparent rules, not diagnoses. Pill photos are never identified.
+    Alerts are prepared for a person to send; nothing calls emergency services automatically. <strong>In an emergency call 112.</strong>
+  </p>
+
+  <section class="auth-strip">
+    <div class="auth-group">
+      <label for="familyCodeInput" class="auth-label">Family code <span class="hi">परिवार कोड</span></label>
+      <input id="familyCodeInput" type="text" inputmode="text" maxlength="6" placeholder="ABC123" style="text-transform:uppercase" class="passcode-input" autocomplete="off" />
+      <button id="newCodeBtn" class="btn btn-ghost btn-sm" type="button">New code</button>
+      <button id="linkCodeBtn" class="btn btn-primary btn-sm" type="button">Link</button>
+      <label class="auth-label" style="display:inline-flex;gap:6px;align-items:center"><input id="livesAloneChk" type="checkbox" checked /> Lives alone <span class="hi">अकेली रहती हैं</span></label>
+      <span id="linkConfirmText" class="link-confirm" role="status">Not linked • this device only. Enter the same code on another phone to sync.</span>
+    </div>
+    <div class="role-tabs" role="tablist" aria-label="Care views">
+      <button class="role-tab active" id="tab-elderly" role="tab" aria-selected="true" aria-controls="view-elderly" data-role="elderly" type="button">1 · Elder <span class="hi">बुज़ुर्ग</span></button>
+      <button class="role-tab" id="tab-family" role="tab" aria-selected="false" aria-controls="view-family" data-role="family" type="button" tabindex="-1">2 · Family <span class="hi">परिवार</span></button>
+      <button class="role-tab" id="tab-caretaker" role="tab" aria-selected="false" aria-controls="view-caretaker" data-role="caretaker" type="button" tabindex="-1">3 · ASHA / Doctor</button>
+    </div>
+  </section>
+
+  <!-- Live care flag -->
+  <section id="riskBanner" class="risk-banner risk-watch" aria-live="polite">
+    <div class="risk-left">
+      <div class="risk-kicker">TRANSPARENT RULE-BASED CARE FLAG • NON-DIAGNOSTIC</div>
+      <div class="risk-headline">
+        Care flag: <span id="riskLevelText">—</span>
+        <span id="riskScoreText" class="risk-score"></span>
+      </div>
+      <p id="riskExplanationText" class="risk-explanation"></p>
+      <p id="riskSummaryHi" class="risk-hi hi" lang="hi"></p>
+      <div id="urgentCallBar" class="urgent-bar hidden">
+        <a class="btn btn-danger btn-xl" href="tel:112">📞 Call 112 now</a>
+        <a id="urgentFamilyCall" class="btn btn-ghost btn-xl hidden" href="#">📞 Call family</a>
+      </div>
+      <details class="why-box">
+        <summary>Why this flag? · Next steps</summary>
+        <div class="why-grid">
+          <table class="factor-table" aria-label="Score breakdown">
+            <thead><tr><th scope="col">Signal</th><th scope="col">Points</th></tr></thead>
+            <tbody id="factorTableBody"></tbody>
+          </table>
+          <div>
+            <div class="mini-title">Suggested human follow-up</div>
+            <ol id="actionList" class="action-list"></ol>
+          </div>
+        </div>
+      </details>
+    </div>
+    <div class="risk-actions">
+      <button id="speakSummaryBtn" class="btn btn-emerald" type="button">🔊 Speak in Hindi</button>
+      <button id="previewAlertBtn" class="btn btn-ghost" type="button">Prepare family alert</button>
+      <button id="sosTriggerBtn" class="btn btn-danger" type="button">SOS</button>
+    </div>
+  </section>
+
+  <!-- SOS modal -->
+  <div id="sosModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sosTitle">
+    <div class="modal-card sos-card">
+      <div class="sos-badge">SAFETY NET • मदद</div>
+      <h2 id="sosTitle">Need help? <span class="hi">मदद चाहिए?</span></h2>
+      <p>Call now — fastest help. A family alert message will be prepared in <strong id="sosCountdownNum">10</strong>s.</p>
+      <div class="call-grid">
+        <a class="btn btn-danger btn-xl" href="tel:112">📞 112 Emergency</a>
+        <a id="sosFamilyCall" class="btn btn-emerald btn-xl" href="#">📞 Call family</a>
+        <a class="btn btn-ghost btn-xl" href="tel:14567">📞 Elderline 14567</a>
+      </div>
+      <p id="sosNoContact" class="card-desc hidden">Add a family number in the ASHA / Doctor tab to enable one-tap family calling.</p>
+      <div class="modal-actions">
+        <button id="cancelSosBtn" class="btn btn-ghost btn-xl" type="button">I am safe — cancel <span class="hi">मैं ठीक हूँ</span></button>
+        <button id="prepareSosNowBtn" class="btn btn-danger" type="button">Prepare alert now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alert message modal -->
+  <div id="alertModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="alertModalTitle">
+    <div class="modal-card alert-preview-card">
+      <div class="badge badge-emerald">MESSAGE READY — YOU CHOOSE HOW TO SEND</div>
+      <h2 id="alertModalTitle">Family &amp; ASHA alert</h2>
+      <pre id="alertMessageBody" class="alert-pre"></pre>
+      <div class="modal-actions">
+        <a id="whatsappAlertLink" class="btn btn-emerald" href="#" target="_blank" rel="noopener">Share on WhatsApp</a>
+        <a id="smsAppAlertLink" class="btn btn-ghost" href="#">Open SMS app</a>
+        <a id="mailtoAlertLink" class="btn btn-ghost" href="#">Email</a>
+        <button id="copyAlertTextBtn" class="btn btn-primary" type="button">Copy</button>
+        <button id="getLocationBtn" class="btn btn-ghost" type="button">📍 Attach my location</button>
+      </div>
+      <div id="alertCopyFeedback" class="copy-msg" role="status"></div>
+
+      <details class="server-sms">
+        <summary>Optional: send via configured server (Twilio)</summary>
+        <label class="form-label" for="emergencyPhoneInput">Recipient mobile (E.164, e.g. +919876543210)</label>
+        <input id="emergencyPhoneInput" class="input" type="tel" inputmode="tel" placeholder="+91XXXXXXXXXX" autocomplete="tel" />
+        <label class="form-label" for="smsAccessPinInput">Server operator PIN</label>
+        <input id="smsAccessPinInput" class="input" type="password" inputmode="numeric" autocomplete="off" />
+        <label class="consent-row"><input id="smsConsentInput" type="checkbox" /> I have permission to send this alert to this person.</label>
+        <button id="sendSmsBtn" class="btn btn-danger btn-sm" type="button">Send via server</button>
+      </details>
+      <div id="smsStatus" class="copy-msg" role="status"></div>
+      <div class="modal-actions">
+        <button id="closeAlertModalBtn" class="btn btn-ghost" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <main id="main" class="container">
+    <!-- VIEW 1: ELDER -->
+    <section id="view-elderly" class="role-view active" role="tabpanel" aria-labelledby="tab-elderly">
+      <div class="elder-hero card">
+        <div>
+          <div class="elder-greet hi" lang="hi">नमस्ते अम्मा 🙏</div>
+          <div class="med-meta">Namaste Amma • <span id="elderClockText"></span></div>
+        </div>
+        <button id="elderHelpBtn" class="btn btn-danger btn-help" type="button">🆘 मदद / HELP</button>
+      </div>
+
+      <div class="grid-2 mt-16">
+        <article class="card">
+          <div class="card-header">
+            <h2>Seva Didi <span class="hi">सेवा दीदी</span> — voice check-in</h2>
+            <span class="badge badge-emerald">Tap or speak</span>
+          </div>
+          <p class="card-desc">Big buttons, no typing needed. Speech works in Hindi (Devanagari) or Hinglish.</p>
+          <div class="voice-quick-grid">
+            <button class="chip-btn" data-phrase="Sab badhiya hai, walk ho gayi" type="button"><span class="hi">😊 सब बढ़िया है</span><small>All good</small></button>
+            <button class="chip-btn" data-phrase="Aaj thoda thakan lag rahi hai" type="button"><span class="hi">😴 थकान लग रही है</span><small>Feeling tired</small></button>
+            <button class="chip-btn" data-phrase="Mujhe chakkar aa raha hai" type="button"><span class="hi">😵 चक्कर आ रहा है</span><small>Dizzy</small></button>
+            <button class="chip-btn chip-danger" data-phrase="Seene mein dard ho raha hai" type="button"><span class="hi">💔 सीने में दर्द</span><small>Chest pain</small></button>
+            <button class="chip-btn chip-danger" data-phrase="Main gir gayi hoon" type="button"><span class="hi">🤕 मैं गिर गई</span><small>I fell</small></button>
+            <button class="chip-btn" data-phrase="Maine subah ki dawai le li hai" type="button"><span class="hi">💊 सुबह की दवा ले ली</span><small>Took morning dose</small></button>
+          </div>
+          <div class="voice-input-row">
+            <label class="sr-only" for="voicePhraseInput">Check-in message</label>
+            <input id="voicePhraseInput" type="text" class="input" placeholder="बोलिए या लिखिए… e.g. Mujhe chakkar aa raha hai" />
+            <button id="micListenBtn" class="btn btn-ghost" type="button" aria-pressed="false">🎤 Mic</button>
+            <button id="sendCheckinBtn" class="btn btn-primary" type="button">Check in</button>
+          </div>
+          <div id="sevaDidiReplyBox" class="reply-box" aria-live="polite"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Medicine photo preview</h2>
+            <span class="badge badge-amber">Preview only • no recognition</span>
+          </div>
+          <p class="card-desc">Shows the photo next to the expected tablet description. It cannot identify a medicine — always check the labelled strip, or ask a pharmacist.</p>
+          <div class="pill-check-controls">
+            <label class="file-label"><span>📷 Take / upload photo</span><input id="pillFileInput" type="file" accept="image/*" capture="environment" /></label>
+            <label class="sr-only" for="expectedMedSelect">Expected medicine</label>
+            <select id="expectedMedSelect" class="select"></select>
+          </div>
+          <div class="sample-scans">
+            <button class="btn btn-ghost btn-sm" id="simRightPillBtn" type="button">Demo: sample match</button>
+            <button class="btn btn-ghost btn-sm" id="simWrongPillBtn" type="button">Demo: sample mismatch</button>
+          </div>
+          <div id="pillPreviewWrap" class="pill-preview hidden"><img id="pillPreviewImg" alt="Uploaded medicine photo (not verified)" /></div>
+          <div id="pillCheckResult" class="status-box">No photo loaded.</div>
+        </article>
+      </div>
+
+      <article class="card mt-16">
+        <div class="card-header">
+          <h2>Today's medicines <span class="hi">आज की दवाइयाँ</span></h2>
+          <span id="adherenceSummaryBadge" class="badge badge-emerald"></span>
+        </div>
+        <div id="elderMedList" class="med-list"></div>
+      </article>
+    </section>
+
+    <!-- VIEW 2: FAMILY -->
+    <section id="view-family" class="role-view" role="tabpanel" aria-labelledby="tab-family" hidden>
+      <div class="grid-4">
+        <article class="card stat-card">
+          <div class="stat-label">Doses today</div>
+          <div id="famAdherenceStat" class="stat-value"></div>
+          <div class="progress-track"><div id="adherenceProgressBar" class="progress-fill"></div></div>
+          <div id="famAdherenceSub" class="stat-sub"></div>
+        </article>
+        <article class="card stat-card">
+          <div class="stat-label">Latest BP / sugar</div>
+          <div id="famVitalsStat" class="stat-value"></div>
+          <div id="famSugarStat" class="stat-sub"></div>
+        </article>
+        <article class="card stat-card">
+          <div class="stat-label">Care flag</div>
+          <div id="famRiskStat" class="stat-value"></div>
+          <div id="famRiskSub" class="stat-sub"></div>
+        </article>
+        <article class="card stat-card">
+          <div class="stat-label">Next refill</div>
+          <div id="famRefillStat" class="stat-value"></div>
+          <div id="famRefillSub" class="stat-sub"></div>
+        </article>
+      </div>
+
+      <div class="grid-2 mt-16">
+        <article class="card">
+          <div class="card-header">
+            <h2>7-day systolic BP (mmHg)</h2>
+            <span class="badge badge-muted">Sample data • today is live</span>
+          </div>
+          <div id="bpTrendChart" class="bp-chart" role="img" aria-label="Seven day systolic blood pressure trend"></div>
+          <p id="bpTrendSummary" class="med-meta mt-12"></p>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Plain-language AI summary</h2>
+            <span class="badge badge-emerald">Rules stay in charge</span>
+          </div>
+          <p class="card-desc">Optional Gemini summary via the local server (key never reaches the browser). The rule flag is sent with it and cannot be downgraded. For red-flag cases the server skips the AI and returns fixed emergency wording.</p>
+          <button id="runAiSummaryBtn" class="btn btn-primary btn-sm" type="button">Generate summary</button>
+          <div id="aiSummaryStatus" class="med-meta mt-12" role="status"></div>
+          <div id="aiSummaryBox" class="reply-box hidden" aria-live="polite"></div>
+        </article>
+      </div>
+
+      <div class="grid-2 mt-16">
+        <article class="card">
+          <div class="card-header">
+            <h2>Log vitals</h2>
+            <span class="badge badge-emerald">Updates the flag instantly</span>
+          </div>
+          <form id="vitalsForm" class="form-grid" novalidate>
+            <div class="form-row">
+              <label>Systolic BP (mmHg)<input id="bpSysInput" type="number" class="input" min="60" max="260" required /></label>
+              <label>Diastolic BP (mmHg)<input id="bpDiaInput" type="number" class="input" min="30" max="160" required /></label>
+            </div>
+            <div class="form-row">
+              <label>Blood sugar (mg/dL)<input id="sugarInput" type="number" class="input" min="20" max="600" required /></label>
+              <label>Sugar reading type
+                <select id="sugarTypeInput" class="select"><option>Fasting</option><option>After meal</option><option>Random</option></select>
+              </label>
+            </div>
+            <label class="form-row-single">Next PHC / hospital visit<input id="apptInput" type="text" class="input" maxlength="120" /></label>
+            <div id="vitalsError" class="form-error" role="alert"></div>
+            <button type="submit" class="btn btn-primary">Save &amp; recalculate</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Circle of care</h2>
+            <span class="badge badge-emerald">Family + neighbour / ASHA</span>
+          </div>
+          <p class="card-desc">Migrant children and local helpers share the load, so an elder living alone is never unseen. Log each check-in call or visit.</p>
+          <div id="careCircleList" class="leaderboard"></div>
+        </article>
+      </div>
+
+      <article class="card mt-16">
+        <div class="card-header">
+          <h2>Care audit trail</h2>
+          <span class="badge badge-muted">Saved on this device</span>
+        </div>
+        <div id="auditLogList" class="audit-list"></div>
+      </article>
+    </section>
+
+    <!-- VIEW 3: ASHA / DOCTOR -->
+    <section id="view-caretaker" class="role-view" role="tabpanel" aria-labelledby="tab-caretaker" hidden>
+      <div class="grid-2">
+        <article class="card">
+          <div class="card-header">
+            <h2>Stock &amp; Jan Aushadhi refill watch</h2>
+            <span class="badge badge-amber">Days-left forecast</span>
+          </div>
+          <p class="card-desc">Stock falls automatically when a dose is confirmed. Generic equivalents at Jan Aushadhi Kendras are typically 50–80% cheaper than leading brands — find the nearest one with the Jan Aushadhi Sugam app.</p>
+          <div id="stockList" class="stock-list"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Pre-visit doctor brief</h2>
+            <span class="badge badge-emerald">Copy • Print • PDF</span>
+          </div>
+          <p class="card-desc">One page for a PHC doctor: adherence, 7-day trend, symptoms and questions — readable in 30 seconds.</p>
+          <div id="doctorBriefBox" class="brief-box"></div>
+          <div class="btn-row mt-12">
+            <button id="copyDoctorBriefBtn" class="btn btn-primary" type="button">Copy brief</button>
+            <button id="printDoctorBriefBtn" class="btn btn-ghost" type="button">Print / save PDF</button>
+            <span id="copyConfirmMsg" class="copy-msg" role="status"></span>
+          </div>
+        </article>
+      </div>
+
+      <div class="grid-2 mt-16">
+        <article class="card">
+          <div class="card-header">
+            <h2>Emergency contact</h2>
+            <span class="badge badge-muted">Used for one-tap calling</span>
+          </div>
+          <form id="contactForm" class="form-grid">
+            <div class="form-row">
+              <label>Name<input id="contactNameInput" type="text" class="input" maxlength="60" /></label>
+              <label>Mobile (+91…)<input id="contactPhoneInput" type="tel" class="input" placeholder="+91XXXXXXXXXX" maxlength="16" /></label>
+            </div>
+            <div id="contactError" class="form-error" role="alert"></div>
+            <button type="submit" class="btn btn-primary btn-sm">Save contact</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h2>Public schemes for elders</h2>
+            <span class="badge badge-emerald">Zero-cost support</span>
+          </div>
+          <div class="scheme-list">
+            <div class="scheme-card"><div class="med-title">Ayushman Vay Vandana Card (70+)</div><div class="med-meta">Cashless hospital cover up to ₹5 lakh a year for every citizen 70+, regardless of income (extra top-up if the family is already under AB PM-JAY).</div></div>
+            <div class="scheme-card"><div class="med-title">PM Bhartiya Janaushadhi Pariyojana</div><div class="med-meta">Quality generic BP and diabetes medicines, typically 50–80% cheaper than leading brands.</div></div>
+            <div class="scheme-card"><div class="med-title">Elderline 14567 • Emergency 112</div><div class="med-meta">National toll-free senior-citizen helpline, and the single emergency number.</div></div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div id="printArea" aria-hidden="true"></div>
+
+  <footer class="footer">
+    SevaSetu X v7 • Innovate India National Hackathon 2026 — Round 2 prototype • Fictional sample data • Not a medical device
+  </footer>
+
+  <script src="risk-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
